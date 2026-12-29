@@ -1,7 +1,7 @@
 #!/bin/bash
 set -u
 
-VERSION="1.0.0"
+VERSION="1.0.1"
 ROOT="${UNRAID_SECURITY_ROOT:-}"
 
 path() {
@@ -53,20 +53,35 @@ cfg_value() {
   ' "$file"
 }
 
-listeners() {
-  if [[ -n "$LISTENERS_FILE" && -r "$LISTENERS_FILE" ]]; then
-    cat "$LISTENERS_FILE"
-  elif command -v ss >/dev/null 2>&1; then
-    ss -H -lntp 2>/dev/null || true
-  elif command -v netstat >/dev/null 2>&1; then
-    netstat -lntp 2>/dev/null | tail -n +3 || true
+LISTENER_DATA=""
+LISTENERS_AVAILABLE=0
+
+# Succeeds only when listener data was really collected. An empty result from a
+# working tool means "nothing is listening"; a failure means "we do not know".
+collect_listeners() {
+  local output
+  if [[ -n "$LISTENERS_FILE" ]]; then
+    output="$(cat "$LISTENERS_FILE" 2>/dev/null)" || return 1
+    LISTENER_DATA="$output"
+    return 0
   fi
+  if command -v ss >/dev/null 2>&1 && output="$(ss -H -lntp 2>/dev/null)"; then
+    LISTENER_DATA="$output"
+    return 0
+  fi
+  if command -v netstat >/dev/null 2>&1 && output="$(netstat -lntp 2>/dev/null)"; then
+    LISTENER_DATA="$(printf '%s\n' "$output" | tail -n +3)"
+    return 0
+  fi
+  return 1
 }
 
 port_listening() {
   local port="$1"
-  listeners | grep -Eq "(^|[[:space:]])([^[:space:]]*):${port}([[:space:]]|$)"
+  printf '%s\n' "$LISTENER_DATA" | grep -Eq "(^|[[:space:]])([^[:space:]]*):${port}([[:space:]]|$)"
 }
+
+collect_listeners && LISTENERS_AVAILABLE=1
 
 sshd_effective() {
   if [[ -n "$SSHD_EFFECTIVE_FILE" && -r "$SSHD_EFFECTIVE_FILE" ]]; then
@@ -101,14 +116,18 @@ else
 fi
 
 # 2. Telnet
-if port_listening 23; then
+if (( ! LISTENERS_AVAILABLE )); then
+  add_finding "telnet-listener" "services" "Telnet service" "unknown" "high" "Could not inspect local TCP listeners" "Neither ss nor netstat returned usable listener data, so the scanner cannot tell whether this service is listening." "Check that Telnet is disabled under Settings → Management Access."
+elif port_listening 23; then
   add_finding "telnet-listener" "services" "Telnet service" "fail" "critical" "TCP port 23 is listening" "Telnet transmits credentials and session data without encryption." "Disable Telnet and use SSH for command-line administration."
 else
   add_finding "telnet-listener" "services" "Telnet service" "pass" "none" "No TCP listener detected on port 23" "No Telnet listener was detected locally." "No action required."
 fi
 
 # 3. FTP
-if port_listening 21; then
+if (( ! LISTENERS_AVAILABLE )); then
+  add_finding "ftp-listener" "services" "FTP service" "unknown" "high" "Could not inspect local TCP listeners" "Neither ss nor netstat returned usable listener data, so the scanner cannot tell whether this service is listening." "Check that FTP is disabled under Settings → FTP Server unless it is explicitly required."
+elif port_listening 21; then
   add_finding "ftp-listener" "services" "FTP service" "warning" "high" "TCP port 21 is listening" "Traditional FTP does not encrypt credentials or file transfers." "Disable FTP unless it is explicitly required, and prefer an encrypted transfer method."
 else
   add_finding "ftp-listener" "services" "FTP service" "pass" "none" "No TCP listener detected on port 21" "No traditional FTP listener was detected locally." "No action required."
@@ -117,7 +136,9 @@ fi
 # 4-6. SSH
 ssh_port="$(sshd_value port)"
 [[ "$ssh_port" =~ ^[0-9]+$ ]] || ssh_port="22"
-if port_listening "$ssh_port"; then
+if (( ! LISTENERS_AVAILABLE )); then
+  add_finding "ssh-listener" "ssh" "SSH listener" "unknown" "info" "Could not inspect local TCP listeners" "Neither ss nor netstat returned usable listener data, so the scanner cannot tell whether this service is listening." "Check whether SSH is enabled under Settings → Management Access."
+elif port_listening "$ssh_port"; then
   add_finding "ssh-listener" "ssh" "SSH listener" "info" "info" "SSH is listening on TCP port $ssh_port" "A local SSH listener is not proof of Internet exposure, but it increases the services available on the server." "Keep SSH disabled when not needed, or restrict access to trusted networks and users."
 else
   add_finding "ssh-listener" "ssh" "SSH listener" "pass" "none" "No SSH listener detected on configured port $ssh_port" "The scanner did not detect SSH listening on its configured port." "No action required."
@@ -228,8 +249,10 @@ case "${use_ssl,,}" in
 esac
 
 # 11. Local management listeners summary
-mgmt_lines="$(listeners | grep -E ':(22|23|80|443)([[:space:]]|$)' | head -n 8 || true)"
-if [[ -n "$mgmt_lines" ]]; then
+mgmt_lines="$(printf '%s\n' "$LISTENER_DATA" | grep -E ':(22|23|80|443)([[:space:]]|$)' | head -n 8 || true)"
+if (( ! LISTENERS_AVAILABLE )); then
+  add_finding "management-listeners" "network" "Management listeners" "unknown" "info" "Could not inspect local TCP listeners" "Neither ss nor netstat returned usable listener data, so the scanner cannot tell whether this service is listening." "Review Settings → Management Access and the enabled network services."
+elif [[ -n "$mgmt_lines" ]]; then
   add_finding "management-listeners" "network" "Management listeners" "info" "info" "$mgmt_lines" "These are local listeners only. They do not prove that any service is reachable from the public Internet." "Review router port-forwarding, UPnP, reverse proxies, and remote-access settings separately."
 else
   add_finding "management-listeners" "network" "Management listeners" "info" "info" "No common management ports detected in local listener output" "This check only summarizes common local management listeners." "No action required."

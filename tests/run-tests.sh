@@ -49,7 +49,7 @@ UNRAID_SECURITY_LISTENERS_FILE="$TMP/listeners.txt" \
 UNRAID_SECURITY_SSHD_EFFECTIVE_FILE="$TMP/etc/ssh/sshd-effective" \
   bash "$SCANNER" > "$BAD_JSON"
 
-python - "$BAD_JSON" <<'PY'
+python3 - "$BAD_JSON" <<'PY'
 import json, sys
 p=sys.argv[1]
 data=json.load(open(p))
@@ -98,7 +98,7 @@ UNRAID_SECURITY_LISTENERS_FILE="$TMP/listeners.txt" \
 UNRAID_SECURITY_SSHD_EFFECTIVE_FILE="$TMP/etc/ssh/sshd-effective" \
   bash "$SCANNER" > "$GOOD_JSON"
 
-python - "$GOOD_JSON" <<'PY'
+python3 - "$GOOD_JSON" <<'PY'
 import json, sys
 p=sys.argv[1]
 data=json.load(open(p))
@@ -108,5 +108,63 @@ for key in ['root-account','telnet-listener','ftp-listener','ssh-listener','ssh-
 assert by_id['webgui-tls']['status']=='pass'
 assert by_id['flash-share']['status']=='pass'
 PY
+
+# Listener collection: missing evidence must be reported as unknown, never as pass.
+# The secure fixture above stays in place; only the listener source changes.
+expect_listeners() {
+  local label="$1" json="$2" telnet="$3" ftp="$4" ssh="$5" mgmt="$6"
+  python3 - "$label" "$json" "$telnet" "$ftp" "$ssh" "$mgmt" <<'PY'
+import json, sys
+label, path, *want = sys.argv[1:]
+by_id = {f['id']: f for f in json.load(open(path))['findings']}
+ids = ['telnet-listener', 'ftp-listener', 'ssh-listener', 'management-listeners']
+got = [by_id[i]['status'] for i in ids]
+assert got == want, (label, dict(zip(ids, got)), 'expected', want)
+assert by_id['webgui-tls']['status'] == 'pass', (label, 'unrelated check changed')
+PY
+}
+
+scan_with_path() {
+  UNRAID_SECURITY_ROOT="$TMP" \
+  UNRAID_SECURITY_SSHD_EFFECTIVE_FILE="$TMP/etc/ssh/sshd-effective" \
+  PATH="$1" "$BASH" "$SCANNER"
+}
+
+# A supplied listener file that does not exist.
+UNRAID_SECURITY_ROOT="$TMP" \
+UNRAID_SECURITY_LISTENERS_FILE="$TMP/does-not-exist.txt" \
+UNRAID_SECURITY_SSHD_EFFECTIVE_FILE="$TMP/etc/ssh/sshd-effective" \
+  bash "$SCANNER" > "$TMP/missing-file.json"
+expect_listeners "missing file" "$TMP/missing-file.json" unknown unknown unknown unknown
+
+# Neither ss nor netstat is installed.
+mkdir -p "$TMP/no-tools" "$TMP/stubs"
+for tool in awk basename cat date grep head tail; do
+  ln -s "$(command -v "$tool")" "$TMP/no-tools/$tool"
+done
+scan_with_path "$TMP/no-tools" > "$TMP/no-tools.json"
+expect_listeners "no tools" "$TMP/no-tools.json" unknown unknown unknown unknown
+
+# Both tools exist but fail.
+printf '#!/bin/sh\nexit 1\n' > "$TMP/stubs/ss"
+printf '#!/bin/sh\nexit 1\n' > "$TMP/stubs/netstat"
+chmod +x "$TMP/stubs/ss" "$TMP/stubs/netstat"
+scan_with_path "$TMP/stubs:$PATH" > "$TMP/failing-tools.json"
+expect_listeners "failing tools" "$TMP/failing-tools.json" unknown unknown unknown unknown
+
+# ss fails, but netstat works: use netstat's answer.
+cat > "$TMP/stubs/netstat" <<'DATA'
+#!/bin/sh
+echo 'Active Internet connections (only servers)'
+echo 'Proto Recv-Q Send-Q Local Address Foreign Address State PID/Program name'
+echo 'tcp 0 0 0.0.0.0:23 0.0.0.0:* LISTEN 1/telnetd'
+DATA
+scan_with_path "$TMP/stubs:$PATH" > "$TMP/netstat-fallback.json"
+expect_listeners "netstat fallback" "$TMP/netstat-fallback.json" fail pass pass info
+
+# ss succeeds and finds nothing: that is real negative evidence.
+printf '#!/bin/sh\nexit 0\n' > "$TMP/stubs/ss"
+scan_with_path "$TMP/stubs:$PATH" > "$TMP/no-listeners.json"
+expect_listeners "no listeners" "$TMP/no-listeners.json" pass pass pass info
 
 echo "All v1 scanner tests passed."

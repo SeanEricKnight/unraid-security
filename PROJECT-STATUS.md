@@ -1,6 +1,6 @@
 # Unraid Security — Project Status
 
-**Current version:** 1.0.0  
+**Current version:** 1.0.1  
 **Status:** Working base model / early testing  
 **Safety model:** Read-only  
 **Minimum declared Unraid version:** 6.12.0
@@ -73,7 +73,7 @@ The scanner reads normal Unraid/Linux runtime state, including:
 /etc/unraid-version
 ```
 
-It also inspects local TCP listeners using `ss` when available, with a `netstat` fallback.
+It also inspects local TCP listeners using `ss` when available, with a `netstat` fallback. If neither returns data, the listener checks report `unknown`, not `pass`.
 
 ## Packaging
 

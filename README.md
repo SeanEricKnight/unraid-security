@@ -3,7 +3,7 @@
 A **read-only security configuration auditor for Unraid**. It checks a small set of high-value settings, explains what it found, and recommends what to review without changing the server.
 
 > [!IMPORTANT]
-> **v1.0.0 is a base working model.** The scanner and WebGUI are implemented and fixture-tested, but this release still needs broader testing on real Unraid 6.12/7.x systems before it should be treated as a mature security control.
+> **v1.0.1 is a base working model.** The scanner and WebGUI are implemented and fixture-tested, but this release still needs broader testing on real Unraid 6.12/7.x systems before it should be treated as a mature security control.
 
 ## What v1 checks
 
@@ -52,7 +52,7 @@ and emits output shaped like:
 
 ```json
 {
-  "scanner_version": "1.0.0",
+  "scanner_version": "1.0.1",
   "generated_at": "2026-09-04T18:00:00Z",
   "findings": [
     {

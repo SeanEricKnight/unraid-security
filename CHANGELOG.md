@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 - 2026-12-29
+
+- Fixed a false pass: Telnet, FTP and SSH listener checks now report `unknown` when listener data cannot be collected (#2). The management-listener summary does the same.
+- `netstat` is now tried when `ss` is present but fails.
+- Added tests for missing, failing and empty listener sources.
+
 ## 1.0.0 - 2026-09-04
 
 Initial working base model.
