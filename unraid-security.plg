@@ -2,14 +2,17 @@
 <!DOCTYPE PLUGIN [
   <!ENTITY name "unraid-security">
   <!ENTITY author "Sean Knight">
-  <!ENTITY version "1.0.0">
+  <!ENTITY version "1.0.1">
   <!ENTITY launch "Settings/unraid-security">
   <!ENTITY pluginURL "https://raw.githubusercontent.com/SeanEricKnight/unraid-security/main/unraid-security.plg">
-  <!ENTITY sourceCommit "7d9407a5c7ab32ca405237782e7a4394c2484a32">
+  <!ENTITY sourceCommit "a8c5fc44be68fcb397dfe903f8f1fe34a834ebe1">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" support="https://github.com/SeanEricKnight/unraid-security/issues" icon="shield">
 
   <CHANGES>
+## 1.0.1 - 2026-12-29
+- Listener checks report unknown, not pass, when listener data cannot be collected.
+
 ## 1.0.0 - 2026-09-04
 - First working read-only security auditor.
 - Adds a native Unraid WebGUI page and structured JSON scanner.
@@ -22,9 +25,9 @@
 set -e
 
 TARGET="/usr/local/emhttp/plugins/unraid-security"
-BASE="https://raw.githubusercontent.com/SeanEricKnight/unraid-security/7d9407a5c7ab32ca405237782e7a4394c2484a32"
+BASE="https://raw.githubusercontent.com/SeanEricKnight/unraid-security/a8c5fc44be68fcb397dfe903f8f1fe34a834ebe1"
 
-echo "Installing Unraid Security v1.0.0..."
+echo "Installing Unraid Security v1.0.1..."
 rm -rf "$TARGET"
 mkdir -p "$TARGET/scripts"
 
@@ -45,7 +48,7 @@ download "src/plugin.json.txt" "$TARGET/plugin.json"
 chmod 0644 "$TARGET/unraid-security.page" "$TARGET/plugin.json"
 chmod 0755 "$TARGET/scripts/security-check.sh"
 
-echo "Unraid Security v1.0.0 installed."
+echo "Unraid Security v1.0.1 installed."
 echo "Open Settings > User Utilities > Unraid Security."
     ]]></INLINE>
   </FILE>
