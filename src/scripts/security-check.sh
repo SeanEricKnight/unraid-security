@@ -1,7 +1,7 @@
 #!/bin/bash
 set -u
 
-VERSION="1.0.1"
+VERSION="1.0.2"
 ROOT="${UNRAID_SECURITY_ROOT:-}"
 
 path() {
@@ -170,23 +170,42 @@ case "$password_auth" in
     ;;
 esac
 
-# 7. SMB user shares
-public_smb=()
-if [[ -d "$SHARE_DIR" ]]; then
+# Sets PUBLIC_SHARES to shares proven public, and SHARES_UNCHECKED to the reason
+# the scan was incomplete (empty when every share file could be read).
+scan_public_shares() {
+  local export_key="$1" security_key="$2" share_file export_mode security_mode
+  local unread=()
+  PUBLIC_SHARES=()
+  SHARES_UNCHECKED=""
+  if [[ ! -d "$SHARE_DIR" || ! -r "$SHARE_DIR" || ! -x "$SHARE_DIR" ]]; then
+    SHARES_UNCHECKED="Could not read the share configuration directory"
+    return
+  fi
   shopt -s nullglob
   for share_file in "$SHARE_DIR"/*.cfg; do
-    export_mode="$(cfg_value "$share_file" shareExport || true)"
-    security_mode="$(cfg_value "$share_file" shareSecurity || true)"
+    if [[ ! -r "$share_file" || ! -s "$share_file" ]]; then
+      unread+=("$(basename "$share_file" .cfg)")
+      continue
+    fi
+    export_mode="$(cfg_value "$share_file" "$export_key" || true)"
+    security_mode="$(cfg_value "$share_file" "$security_key" || true)"
     if [[ "$export_mode" == e* && "$security_mode" == "public" ]]; then
-      public_smb+=("$(basename "$share_file" .cfg)")
+      PUBLIC_SHARES+=("$(basename "$share_file" .cfg)")
     fi
   done
   shopt -u nullglob
-fi
+  if (( ${#unread[@]} > 0 )); then
+    SHARES_UNCHECKED="Unreadable or empty share configuration: $(IFS=','; echo "${unread[*]}")"
+  fi
+}
 
-if (( ${#public_smb[@]} > 0 )); then
-  share_list="$(IFS=', '; echo "${public_smb[*]}")"
+# 7. SMB user shares
+scan_public_shares shareExport shareSecurity
+if (( ${#PUBLIC_SHARES[@]} > 0 )); then
+  share_list="$(IFS=', '; echo "${PUBLIC_SHARES[*]}")"
   add_finding "public-smb-shares" "shares" "Public writable SMB shares" "fail" "high" "$share_list" "Unraid Public SMB mode grants guest users full read/write access to an exported share." "Change sensitive shares to Secure or Private and grant access only to users who need it."
+elif [[ -n "$SHARES_UNCHECKED" ]]; then
+  add_finding "public-smb-shares" "shares" "Public writable SMB shares" "unknown" "high" "$SHARES_UNCHECKED" "The scanner could not read every share's settings, so it cannot rule out a Public SMB share." "Review the SMB security settings of each share on the Shares page."
 else
   add_finding "public-smb-shares" "shares" "Public writable SMB shares" "pass" "none" "No exported Public SMB user shares detected" "No user share configuration was found that combines SMB export with Public security mode." "No action required."
 fi
@@ -209,27 +228,19 @@ if [[ "$flash_export" == e* ]]; then
       add_finding "flash-share" "shares" "Boot device share" "warning" "high" "Flash share is exported${flash_security:+ with $flash_security security}" "The boot device is available over SMB, but the scanner could not classify the security mode reliably." "Review the flash share and disable network export unless it is required."
       ;;
   esac
+elif [[ -z "$flash_export" ]]; then
+  add_finding "flash-share" "shares" "Boot device share" "unknown" "high" "Could not determine the flash share export setting" "The flash share configuration was missing, unreadable or incomplete, so the scanner cannot tell whether the boot device is shared." "Open the Flash device page from the Main tab and review its SMB export setting."
 else
   add_finding "flash-share" "shares" "Boot device share" "pass" "none" "Flash share is not exported over SMB" "The boot device is not exposed as an SMB share." "No action required."
 fi
 
 # 9. NFS exports
-public_nfs=()
-if [[ -d "$SHARE_DIR" ]]; then
-  shopt -s nullglob
-  for share_file in "$SHARE_DIR"/*.cfg; do
-    export_mode="$(cfg_value "$share_file" shareExportNFS || true)"
-    security_mode="$(cfg_value "$share_file" shareSecurityNFS || true)"
-    if [[ "$export_mode" == e* && "$security_mode" == "public" ]]; then
-      public_nfs+=("$(basename "$share_file" .cfg)")
-    fi
-  done
-  shopt -u nullglob
-fi
-
-if (( ${#public_nfs[@]} > 0 )); then
-  nfs_list="$(IFS=', '; echo "${public_nfs[*]}")"
+scan_public_shares shareExportNFS shareSecurityNFS
+if (( ${#PUBLIC_SHARES[@]} > 0 )); then
+  nfs_list="$(IFS=', '; echo "${PUBLIC_SHARES[*]}")"
   add_finding "public-nfs-shares" "shares" "Public NFS exports" "warning" "high" "$nfs_list" "Public NFS exports can make data broadly available to systems permitted by the export configuration." "Restrict NFS exports to trusted hosts/networks and use the narrowest access mode that meets the need."
+elif [[ -n "$SHARES_UNCHECKED" ]]; then
+  add_finding "public-nfs-shares" "shares" "Public NFS exports" "unknown" "high" "$SHARES_UNCHECKED" "The scanner could not read every share's settings, so it cannot rule out a Public NFS export." "Review the NFS security settings of each share on the Shares page."
 else
   add_finding "public-nfs-shares" "shares" "Public NFS exports" "pass" "none" "No Public NFS user-share exports detected" "No user share configuration was found that combines NFS export with Public security mode." "No action required."
 fi

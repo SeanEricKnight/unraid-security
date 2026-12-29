@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 - 2026-12-29
+
+- Fixed a false pass: the public SMB, public NFS and flash share checks now report `unknown` when their configuration is missing, unreadable or empty.
+- A share proven to be public is still reported, even if other share files cannot be read.
+
 ## 1.0.1 - 2026-12-29
 
 - Fixed a false pass: Telnet, FTP and SSH listener checks now report `unknown` when listener data cannot be collected (#2). The management-listener summary does the same.

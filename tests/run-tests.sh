@@ -167,4 +167,44 @@ printf '#!/bin/sh\nexit 0\n' > "$TMP/stubs/ss"
 scan_with_path "$TMP/stubs:$PATH" > "$TMP/no-listeners.json"
 expect_listeners "no listeners" "$TMP/no-listeners.json" pass pass pass info
 
+# Share checks: unreadable settings must be unknown, but a proven problem still wins.
+expect_shares() {
+  local label="$1" smb="$2" nfs="$3" flash="$4"
+  UNRAID_SECURITY_ROOT="$TMP" \
+  UNRAID_SECURITY_LISTENERS_FILE="$TMP/listeners.txt" \
+  UNRAID_SECURITY_SSHD_EFFECTIVE_FILE="$TMP/etc/ssh/sshd-effective" \
+  UNRAID_SECURITY_SHARE_DIR="$TMP/case/shares" \
+  UNRAID_SECURITY_FLASH_CFG="$TMP/case/flash.cfg" \
+    bash "$SCANNER" > "$TMP/shares.json"
+  python3 - "$label" "$TMP/shares.json" "$smb" "$nfs" "$flash" <<'PY'
+import json, sys
+label, path, *want = sys.argv[1:]
+by_id = {f['id']: f for f in json.load(open(path))['findings']}
+ids = ['public-smb-shares', 'public-nfs-shares', 'flash-share']
+got = [by_id[i]['status'] for i in ids]
+assert got == want, (label, dict(zip(ids, got)), 'expected', want)
+PY
+}
+
+mkdir -p "$TMP/case"
+expect_shares "missing directory and flash.cfg" unknown unknown unknown
+
+mkdir "$TMP/case/shares"
+printf 'flashExport="-"\n' > "$TMP/case/flash.cfg"
+expect_shares "readable, no shares" pass pass pass
+
+printf 'shareExport="e"\nshareSecurity="private"\nshareExportNFS="-"\n' > "$TMP/case/shares/ok.cfg"
+expect_shares "readable, private share" pass pass pass
+
+ln -s "$TMP/does-not-exist" "$TMP/case/shares/broken.cfg"
+expect_shares "one unreadable share file" unknown unknown pass
+
+rm "$TMP/case/shares/broken.cfg"
+: > "$TMP/case/shares/empty.cfg"
+expect_shares "one empty share file" unknown unknown pass
+
+printf 'shareExport="e"\nshareSecurity="public"\nshareExportNFS="e"\nshareSecurityNFS="public"\n' > "$TMP/case/shares/open.cfg"
+printf 'flashSecurity="public"\n' > "$TMP/case/flash.cfg"
+expect_shares "public share beside an empty file; flash export not set" fail warning unknown
+
 echo "All v1 scanner tests passed."
