@@ -2,14 +2,17 @@
 <!DOCTYPE PLUGIN [
   <!ENTITY name "unraid-security">
   <!ENTITY author "Sean Knight">
-  <!ENTITY version "1.0.1">
+  <!ENTITY version "1.0.2">
   <!ENTITY launch "Settings/unraid-security">
   <!ENTITY pluginURL "https://raw.githubusercontent.com/SeanEricKnight/unraid-security/main/unraid-security.plg">
-  <!ENTITY sourceCommit "a8c5fc44be68fcb397dfe903f8f1fe34a834ebe1">
+  <!ENTITY sourceCommit "a918e45f41e962c721c5a3d00b0582ad246b0a73">
 ]>
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" support="https://github.com/SeanEricKnight/unraid-security/issues" icon="shield">
 
   <CHANGES>
+## 1.0.2 - 2026-12-29
+- SMB, NFS and flash share checks report unknown, not pass, when their settings cannot be read.
+
 ## 1.0.1 - 2026-12-29
 - Listener checks report unknown, not pass, when listener data cannot be collected.
 
@@ -25,9 +28,9 @@
 set -e
 
 TARGET="/usr/local/emhttp/plugins/unraid-security"
-BASE="https://raw.githubusercontent.com/SeanEricKnight/unraid-security/a8c5fc44be68fcb397dfe903f8f1fe34a834ebe1"
+BASE="https://raw.githubusercontent.com/SeanEricKnight/unraid-security/a918e45f41e962c721c5a3d00b0582ad246b0a73"
 
-echo "Installing Unraid Security v1.0.1..."
+echo "Installing Unraid Security v1.0.2..."
 rm -rf "$TARGET"
 mkdir -p "$TARGET/scripts"
 
@@ -48,7 +51,7 @@ download "src/plugin.json.txt" "$TARGET/plugin.json"
 chmod 0644 "$TARGET/unraid-security.page" "$TARGET/plugin.json"
 chmod 0755 "$TARGET/scripts/security-check.sh"
 
-echo "Unraid Security v1.0.1 installed."
+echo "Unraid Security v1.0.2 installed."
 echo "Open Settings > User Utilities > Unraid Security."
     ]]></INLINE>
   </FILE>
