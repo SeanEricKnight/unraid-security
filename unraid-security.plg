@@ -4,10 +4,10 @@
   <!ENTITY author "Sean Knight">
   <!ENTITY version "1.0.0">
   <!ENTITY launch "Settings/unraid-security">
-  <!ENTITY pluginURL "https://raw.githubusercontent.com/SirSmirksALot/unraid-security/main/unraid-security.plg">
+  <!ENTITY pluginURL "https://raw.githubusercontent.com/SeanEricKnight/unraid-security/main/unraid-security.plg">
   <!ENTITY sourceCommit "7d9407a5c7ab32ca405237782e7a4394c2484a32">
 ]>
-<PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" support="https://github.com/SirSmirksALot/unraid-security/issues" icon="shield">
+<PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" min="6.12.0" support="https://github.com/SeanEricKnight/unraid-security/issues" icon="shield">
 
   <CHANGES>
 ## 1.0.0 - 2026-09-04
@@ -22,7 +22,7 @@
 set -e
 
 TARGET="/usr/local/emhttp/plugins/unraid-security"
-BASE="https://raw.githubusercontent.com/SirSmirksALot/unraid-security/7d9407a5c7ab32ca405237782e7a4394c2484a32"
+BASE="https://raw.githubusercontent.com/SeanEricKnight/unraid-security/7d9407a5c7ab32ca405237782e7a4394c2484a32"
 
 echo "Installing Unraid Security v1.0.0..."
 rm -rf "$TARGET"

@@ -27,7 +27,7 @@ The scanner intentionally does **not** claim that a local listening port is Inte
 In Unraid, go to **Plugins → Install Plugin** and use:
 
 ```text
-https://raw.githubusercontent.com/SirSmirksALot/unraid-security/main/unraid-security.plg
+https://raw.githubusercontent.com/SeanEricKnight/unraid-security/main/unraid-security.plg
 ```
 
 After installation, open **Settings → User Utilities → Unraid Security** (menu placement can vary slightly by Unraid version/theme).
